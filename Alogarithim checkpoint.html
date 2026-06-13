@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentence Analyzer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Courier New', Courier, monospace;
+      background: #0f0f0f;
+      color: #e8e8e8;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 3rem;
+    }
+
+    header h1 {
+      font-size: clamp(1.8rem, 5vw, 3rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    header p {
+      margin-top: 0.5rem;
+      font-size: 0.85rem;
+      color: #888;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 640px;
+      background: #1a1a1a;
+      border: 1px solid #2e2e2e;
+      border-radius: 12px;
+      padding: 2rem;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 2rem;
+    }
+
+    .input-group input {
+      flex: 1;
+      background: #111;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: #e8e8e8;
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 0.65rem 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-group input:focus { border-color: #4ade80; }
+
+    .input-group input::placeholder { color: #555; }
+
+    .input-group button {
+      background: #4ade80;
+      border: none;
+      border-radius: 8px;
+      color: #0a0a0a;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 0.65rem 1.2rem;
+      text-transform: uppercase;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .input-group button:hover { background: #86efac; }
+    .input-group button:active { transform: scale(0.97); }
+
+    .error {
+      font-size: 0.8rem;
+      color: #f87171;
+      margin-bottom: 1.5rem;
+      min-height: 1.1rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 2rem;
+    }
+
+    .stat {
+      background: #111;
+      border: 1px solid #2e2e2e;
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #4ade80;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: #666;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    .trace-header {
+      font-size: 0.7rem;
+      color: #555;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .trace {
+      background: #111;
+      border: 1px solid #2e2e2e;
+      border-radius: 8px;
+      padding: 1rem;
+      font-size: 0.78rem;
+      max-height: 240px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #333 transparent;
+    }
+
+    .trace-row {
+      display: grid;
+      grid-template-columns: 30px 40px 1fr auto;
+      gap: 10px;
+      padding: 3px 0;
+      border-bottom: 1px solid #1e1e1e;
+      align-items: center;
+      color: #888;
+    }
+
+    .trace-row:last-child { border-bottom: none; }
+
+    .t-idx { color: #444; }
+    .t-char { font-weight: 700; color: #e8e8e8; }
+    .t-vowel { color: #4ade80; }
+    .t-space { color: #facc15; }
+    .t-dot   { color: #f87171; }
+    .t-note  { text-align: right; font-size: 0.72rem; }
+
+    @media (max-width: 480px) {
+      .stats { grid-template-columns: repeat(3, 1fr); }
+      .stat-value { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Sentence Analyzer</h1>
+  <p>Length · Words · Vowels</p>
+</header>
+
+<div class="card">
+  <div class="input-group">
+    <input type="text" id="sentence" placeholder="Type a sentence ending with a period." value="Hello world." />
+    <button onclick="analyze()">Run</button>
+  </div>
+  <div class="error" id="error"></div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-value" id="s-len">—</div><div class="stat-label">Length</div></div>
+    <div class="stat"><div class="stat-value" id="s-words">—</div><div class="stat-label">Words</div></div>
+    <div class="stat"><div class="stat-value" id="s-vowels">—</div><div class="stat-label">Vowels</div></div>
+  </div>
+
+  <div class="trace-header">Character trace</div>
+  <div class="trace" id="trace">
+    <div class="trace-row" style="color:#444;">
+      <span>#</span><span>char</span><span>counters</span><span>note</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  const VOWELS = 'aeiouAEIOU';
+
+  function analyze() {
+    const sentence = document.getElementById('sentence').value;
+    const errEl = document.getElementById('error');
+
+    if (!sentence.endsWith('.')) {
+      errEl.textContent = 'Sentence must end with a period.';
+      document.getElementById('s-len').textContent = '—';
+      document.getElementById('s-words').textContent = '—';
+      document.getElementById('s-vowels').textContent = '—';
+      document.getElementById('trace').innerHTML = '';
+      return;
+    }
+    errEl.textContent = '';
+
+    let length = 0, words = 1, vowels = 0;
+    let html = '<div class="trace-row" style="color:#444;"><span>#</span><span>char</span><span>counters</span><span>note</span></div>';
+
+    for (let i = 0; i < sentence.length; i++) {
+      const ch = sentence[i];
+      length++;
+
+      let cls = '', note = 'consonant';
+
+      if (ch === '.') {
+        cls = 't-dot'; note = 'end';
+      } else if (ch === ' ') {
+        words++;
+        cls = 't-space'; note = 'space → word';
+      } else if (VOWELS.includes(ch)) {
+        vowels++;
+        cls = 't-vowel'; note = 'vowel';
+      }
+
+      const display = ch === ' ' ? '␣' : ch;
+
+      html += `<div class="trace-row">
+        <span class="t-idx">${i}</span>
+        <span class="t-char ${cls}">'${display}'</span>
+        <span>len=${length} &nbsp; w=${words} &nbsp; v=${vowels}</span>
+        <span class="t-note">${note}</span>
+      </div>`;
+    }
+
+    document.getElementById('trace').innerHTML = html;
+    document.getElementById('s-len').textContent = length;
+    document.getElementById('s-words').textContent = words;
+    document.getElementById('s-vowels').textContent = vowels;
+  }
+
+  document.getElementById('sentence').addEventListener('keydown', e => {
+    if (e.key === 'Enter') analyze();
+  });
+
+  analyze();
+</script>
+</body>
+</html>
